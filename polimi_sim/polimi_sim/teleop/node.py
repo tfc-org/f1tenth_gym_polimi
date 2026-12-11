@@ -1,4 +1,4 @@
-"""teleop_bridge: /cmd_vel (Twist) -> /teleop (Ackermann), the mux's high-priority input."""
+"""teleop_bridge: /cmd_vel (Twist) -> output_topic (Ackermann): /teleop, the mux's high-priority input, or /ackermann_cmd with no mux."""
 from __future__ import annotations
 
 import rclpy

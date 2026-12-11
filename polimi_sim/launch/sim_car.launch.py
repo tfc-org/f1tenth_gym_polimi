@@ -1,4 +1,4 @@
-"""The simulator as the car: gym + LiDAR / actuation / odometry models + the car's mux and frames."""
+"""The simulator as the car: gym + LiDAR / actuation / odometry models + the car's frames. The mux is the stack's (polimi_bringup)."""
 from __future__ import annotations
 
 import os
@@ -26,7 +26,7 @@ from polimi_sim.common.overlay import report, resolve
 from polimi_sim.common.vehicle import vehicle_preset
 
 # ideal:=true: the models pass everything through, to compare against the normal run.
-# Safety behaviour (mux and VESC timeouts, steering clamp) and the 40 Hz scan rate stay.
+# Safety behaviour (the VESC timeout, steering clamp) and the 40 Hz scan rate stay.
 IDEAL_LIDAR: dict[str, bool | int | float] = {'effects_enabled': False, 'blocks': 1, 'publish_delay': 0.0}
 IDEAL_ACTUATION: dict[str, float] = {
     'command_delay': 0.0, 'servo_delay': 0.0, 'steer_offset': 0.0,
@@ -44,6 +44,11 @@ GYM_REMAPS: tuple[tuple[str, str], ...] = (
 def with_gym_remaps(gym: LaunchDescriptionEntity) -> GroupAction:
     """The gym's include, scoped with the node-scoped remaps of GYM_REMAPS."""
     return GroupAction([*(SetRemap(src=src, dst=dst) for src, dst in GYM_REMAPS), gym])
+
+
+def teleop_parameters(params_file: str, teleop_topic: str) -> list[str | dict[str, str]]:
+    """teleop_bridge's parameters: its file, and the topic it publishes on (ackermann_cmd bare, teleop under polimi_bringup's mux)."""
+    return [params_file, {'output_topic': teleop_topic}]
 
 
 def _setup(context: LaunchContext) -> list[LaunchDescriptionEntity]:
@@ -142,14 +147,7 @@ def _setup(context: LaunchContext) -> list[LaunchDescriptionEntity]:
     )
     teleop_bridge = Node(
         package='polimi_sim', executable='teleop_bridge', name='teleop_bridge', output='screen',
-        parameters=[path_of['teleop']],
-    )
-    # The car's own mux and config, started as in f1tenth_stack's bringup. That remapping
-    # matches nothing: the mux publishes /ackermann_cmd, which ackermann_to_vesc reads on the car.
-    ackermann_mux = Node(
-        package='ackermann_mux', executable='ackermann_mux', name='ackermann_mux',
-        parameters=[os.path.join(get_package_share_directory('f1tenth_stack'), 'config', 'mux.yaml')],
-        remappings=[('ackermann_cmd_out', 'ackermann_drive')],
+        parameters=teleop_parameters(path_of['teleop'], arg('teleop_topic')),
     )
     static_tf = Node(
         package='tf2_ros', executable='static_transform_publisher', name='static_baselink_to_laser',
@@ -166,7 +164,7 @@ def _setup(context: LaunchContext) -> list[LaunchDescriptionEntity]:
         parameters=[{'sx': float(start['sx']), 'sy': float(start['sy']), 'stheta': float(start['stheta']),
                      'truth_frame': truth_frame}],
     )
-    nodes = [with_gym_remaps(gym), lidar_model, actuation_model, odom_model, teleop_bridge, ackermann_mux, static_tf,
+    nodes = [with_gym_remaps(gym), lidar_model, actuation_model, odom_model, teleop_bridge, static_tf,
              sim_reset]
     if 'tape' in world:  # a room world: the track's truth and its evaluation
         nodes.append(Node(
@@ -226,6 +224,7 @@ def generate_launch_description() -> LaunchDescription:
         ('actuation_params', '', 'actuation_model parameter file; empty = actuation_model.yaml from the overlay.'),
         ('odom_params', '', 'odom_model parameter file; empty = odom_model.yaml from the overlay.'),
         ('teleop_params', '', 'teleop_bridge parameter file; empty = teleop_bridge.yaml from the overlay.'),
+        ('teleop_topic', 'ackermann_cmd', 'teleop_bridge output: ackermann_cmd drives directly; polimi_bringup sets teleop (its mux).'),
         ('ideal', 'false', 'true: no sensor or actuator imperfections, and debug_map_to_odom truth.'),
         ('debug_map_to_odom', 'off', 'map -> odom for debugging: off | static | truth. off with SLAM.'),
         ('foxglove_port', '8765', 'Port foxglove_bridge listens on; the scripts pass FOXGLOVE_PORT, published 1:1 on the host.'),

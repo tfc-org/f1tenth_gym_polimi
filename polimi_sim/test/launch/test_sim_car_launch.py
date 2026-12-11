@@ -1,4 +1,4 @@
-"""The gym's remaps name their node, stay inside the group, and polimi_sim starts no foxglove_bridge."""
+"""The gym's remaps name their node, stay inside the group; polimi_sim starts no foxglove_bridge and no mux."""
 import importlib.util
 import math
 import pathlib
@@ -9,7 +9,7 @@ import pytest
 pytest.importorskip('launch_ros')
 
 from launch import LaunchContext  # noqa: E402
-from launch.actions import LogInfo, PopLaunchConfigurations  # noqa: E402
+from launch.actions import DeclareLaunchArgument, LogInfo, PopLaunchConfigurations  # noqa: E402
 from launch_ros.actions import SetRemap  # noqa: E402
 
 LAUNCH_FILE = pathlib.Path(__file__).parents[2] / 'launch' / 'sim_car.launch.py'
@@ -50,3 +50,18 @@ def test_the_camera_tfs_use_the_mount_and_the_optical_rotation_the_drawing_uses(
     half_pi = str(-math.pi / 2)
     assert optical_args == ['--x', '0.0', '--y', '-0.02375', '--z', '0.0', '--roll', half_pi, '--pitch', '0.0', '--yaw', half_pi,
                             '--frame-id', 'camera_link', '--child-frame-id', 'camera_color_optical_frame']
+
+
+def test_teleop_topic_defaults_to_ackermann_cmd() -> None:
+    args = {a.name: a for a in _launch_module().generate_launch_description().entities
+            if isinstance(a, DeclareLaunchArgument)}
+    assert args['teleop_topic'].default_value[0].text == 'ackermann_cmd'
+
+
+def test_teleop_bridge_publishes_on_teleop_topic() -> None:
+    assert _launch_module().teleop_parameters('/x/teleop_bridge.yaml', 'teleop') == [
+        '/x/teleop_bridge.yaml', {'output_topic': 'teleop'}]
+
+
+def test_no_mux_in_the_simulator() -> None:
+    assert "package='ackermann_mux'" not in LAUNCH_FILE.read_text()

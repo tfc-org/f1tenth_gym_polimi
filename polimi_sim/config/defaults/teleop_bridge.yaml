@@ -1,5 +1,6 @@
 # Default: stock f1tenth / datasheet values, not a measured car. Pass config_dir:= for a real car.
-# teleop_bridge: /cmd_vel (Twist) -> /teleop (mux priority 100). All values can be changed while running.
+# teleop_bridge: /cmd_vel (Twist) -> the launch's teleop_topic: /ackermann_cmd alone, /teleop (mux priority 100) under polimi_bringup.
+# All values here can be changed while running.
 /**:
   ros__parameters:
     angular_mode: 'steering_angle'   # angular.z is rad of steering | 'yaw_rate': atan(L * w / v)
