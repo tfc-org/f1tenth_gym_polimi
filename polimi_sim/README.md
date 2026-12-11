@@ -1,13 +1,12 @@
 # polimi_sim
 
-The simulator as the car: f1tenth_gym_ros (the package next to this folder) plus models of the car's LiDAR, camera, actuation and wheel odometry, the car's own command mux and its frames. The stack talks to it through the same topics and frames as on the real car.
+The simulator as the car: f1tenth_gym_ros (the package next to this folder) plus models of the car's LiDAR, camera, actuation and wheel odometry, and the car's frames. It stops at the car interface: everything above `/ackermann_cmd`, the mux included, is the stack's (`polimi_bringup` in f1tenth_polimi), so the stack talks to it through the same topics and frames as on the real car.
 
 The design (each model, its parameters, the frames, the known limits) is in `TDD_Gym`, in [f1tenth_polimi](https://github.com/tfc-org/f1tenth_polimi) under `docs/software/PDF_Documentation/sim/`.
 
 ## What the workspace needs
 
 - This repo (branch `dev-jazzy-polimi`): `f1tenth_gym_ros` and `polimi_sim`. colcon and rosdep don't look inside a package, so name this folder explicitly: `colcon build --base-paths src src/f1tenth_gym_ros/polimi_sim`, and the same paths for `rosdep install --from-paths`.
-- [f1tenth_system](https://github.com/tfc-org/f1tenth_system_polimi), branch `jazzy-polimi`: `polimi_sim` drives through the car's `ackermann_mux` with `f1tenth_stack`'s `mux.yaml`. `ackermann_mux` has no Jazzy apt release, so it is built from source there.
 - f1tenth_gym `dev-jax`, installed with pip (Python 3.12, ROS 2 Jazzy). Set `JAX_PLATFORMS=cpu` when there is no GPU.
 
 ## Run
@@ -17,6 +16,8 @@ ros2 launch polimi_sim sim_car.launch.py                                # defaul
 ros2 launch polimi_sim sim_car.launch.py map:=levine ideal:=true        # no imperfections
 ros2 launch polimi_sim sim_car.launch.py config_dir:=$HOME/ws/config    # a real car's configs
 ```
+
+There is no mux here. Alone, `teleop_bridge` publishes `/cmd_vel` straight on `/ackermann_cmd` (`teleop_topic`, default `ackermann_cmd`): it drives, with no 0.2 s timeout and no autonomy input. Under `polimi_bringup`'s `stack.launch.py hw:=sim`, `teleop_topic:=teleop` feeds the stack's mux, as the joystick does on the car.
 
 ## Configs
 

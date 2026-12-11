@@ -1,4 +1,4 @@
-"""teleop_bridge: /cmd_vel (Twist) -> /teleop (Ackermann), the mux's high-priority input."""
+"""teleop_bridge: /cmd_vel (Twist) -> output_topic (Ackermann): /teleop, the mux's high-priority input, or /ackermann_cmd with no mux."""
 from __future__ import annotations
 
 import rclpy
@@ -49,7 +49,7 @@ class TeleopBridgeNode(Node):
 
     def _on_twist(self, msg: Twist) -> None:
         # One message out per message in, never a republish: when the operator
-        # lets go, the mux input times out and autonomy takes over again.
+        # lets go, the mux input times out and autonomy takes over again (alone: the VESC timeout stops the car).
         speed, steer = twist_to_ackermann(
             msg.linear.x,
             msg.angular.z,
