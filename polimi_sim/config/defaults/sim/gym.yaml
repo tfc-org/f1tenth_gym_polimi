@@ -28,7 +28,7 @@
 #   lidar/<lidar>.yaml    beam count, angles and ranges of the gym's own LiDAR
 #   car/laser_mount.yaml  lidar_base_link_to_lidar_tf
 # So those keys are not in this file. Differences from upstream in what is left:
-#   ego_drive_topic  sim/drive: the stack's /drive goes through the car's mux and actuation_model.
+#   ego_drive_topic  sim/drive: the stack's /drive goes through the stack's mux and actuation_model.
 #   ego_scan_topic   sim/scan_unused: /scan comes from lidar_model. The gym's LiDAR stays on,
 #                    noise-free, to compare against (TDD_Gym DEC-03).
 #   kb_teleop        False: the gym's /cmd_vel path bypasses the mux. teleop_bridge takes /cmd_vel.

@@ -1,4 +1,4 @@
-"""actuation_model: mux output -> gym drive command, through VESC and servo limits."""
+"""actuation_model: /ackermann_cmd (the stack's mux, or teleop_bridge alone) -> gym drive command, through VESC and servo limits."""
 from __future__ import annotations
 
 from dataclasses import asdict

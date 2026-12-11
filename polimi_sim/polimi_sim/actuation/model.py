@@ -1,4 +1,4 @@
-"""Actuation model between the mux and the gym: delays, timeout, servo and speed limits.
+"""Actuation model between /ackermann_cmd (the stack's mux, or teleop_bridge alone) and the gym: delays, timeout, servo and speed limits.
 
 All of it is time-based (seconds). No ROS imports.
 """
