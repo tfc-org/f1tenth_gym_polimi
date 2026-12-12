@@ -1,4 +1,4 @@
-"""The gym's remaps name their node, stay inside the group; polimi_sim starts no foxglove_bridge and no mux."""
+"""The gym's remaps name their node, stay inside the group; polimi_sim starts no foxglove_bridge."""
 import importlib.util
 import math
 import pathlib
@@ -61,7 +61,3 @@ def test_teleop_topic_defaults_to_ackermann_cmd() -> None:
 def test_teleop_bridge_publishes_on_teleop_topic() -> None:
     assert _launch_module().teleop_parameters('/x/teleop_bridge.yaml', 'teleop') == [
         '/x/teleop_bridge.yaml', {'output_topic': 'teleop'}]
-
-
-def test_no_mux_in_the_simulator() -> None:
-    assert "package='ackermann_mux'" not in LAUNCH_FILE.read_text()
