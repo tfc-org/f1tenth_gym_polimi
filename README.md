@@ -1,6 +1,8 @@
 # F1TENTH gym environment ROS 2 communication bridge
 This is a ROS 2 bridge for the [F1TENTH gym environment](https://github.com/f1tenth/f1tenth_gym) that turns it into a simulation in ROS 2. The bridge steps the gym's physics, publishes LiDAR scans, odometry, collision and lap-counter topics for every car, and accepts Ackermann drive commands.
 
+> **This fork (`tfc-org/f1tenth_gym_polimi`)** adds the package [`polimi_sim`](polimi_sim/README.md): model nodes between the gym and a driving stack, so the stack meets a real car's topics, frames, rates and imperfections (LiDAR, actuation, odometry, camera, teleop, room worlds, evaluation). Run it with `ros2 launch polimi_sim sim_car.launch.py`; its README covers the launch arguments and the config overlay. The bridge itself gains one parameter, `truth_frame` (default `map`, as upstream), the frame of the true pose; `polimi_sim` sets it to `sim_world`. Everything below is upstream's bridge and works unchanged.
+
 # Installation
 
 **Supported systems:**
