@@ -44,6 +44,7 @@ class LidarModelNode(Node):
             'rate_hz': 40.0,
             'fov_deg': 270.0,
             'resolution_deg': 0.2,
+            'front_deg': 0.0,
             'blocks': 8,
             'publish_delay': 0.002,
             'stamp_at': 'start',
@@ -60,7 +61,8 @@ class LidarModelNode(Node):
         if p['rate_hz'] not in SL450_RATES_HZ:
             self.get_logger().warning(f"rate_hz {p['rate_hz']} is not an SL450 rate {SL450_RATES_HZ}")
 
-        self._geometry: ScanGeometry = scan_geometry(p['rate_hz'], p['fov_deg'], p['resolution_deg'])
+        self._geometry: ScanGeometry = scan_geometry(
+            p['rate_hz'], p['fov_deg'], p['resolution_deg'], p['front_deg'])
         self._effects: EffectsConfig = effects_config(effects)
         self._mount: Pose2D = Pose2D(p['mount_x'], p['mount_y'], p['mount_yaw'])
         self._blocks: int = p['blocks']

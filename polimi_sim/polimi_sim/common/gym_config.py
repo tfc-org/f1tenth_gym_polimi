@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import copy
+import math
 import os
 import tempfile
 from typing import Any
 
 import yaml
+
+from polimi_sim.common.se2 import wrap_angle
 
 MAP_KEYS: tuple[str, ...] = ('map_path', 'sx', 'sy', 'stheta')
 LIDAR_KEYS: tuple[str, ...] = ('fov_deg', 'resolution_deg', 'range_min', 'range_max')
@@ -61,6 +64,11 @@ def load_lidar(path: str) -> dict[str, Any]:
     return lidar
 
 
+def laser_yaw(mount: dict[str, float], lidar: dict[str, Any]) -> float:
+    """Yaw of the laser frame: the mount says where the sensor's front points, front_deg which angle it calls its front."""
+    return wrap_angle(mount['yaw'] - math.radians(float(lidar.get('front_deg', 0.0))))
+
+
 def build_gym_config(
     base: dict[str, Any],
     map_config: dict[str, Any],
@@ -71,7 +79,8 @@ def build_gym_config(
     """Base gym config + the map's values + the gym's own LiDAR, derived from the laser and its mount.
 
     The gym's LiDAR is not what the stack sees (lidar_model publishes /scan); the gym needs
-    it for its wall collision check, so it gets the same geometry and no noise. A map_path
+    it for its wall collision check, so it gets the same beams, with 0 at the front, and no
+    noise. A map_path
     starting with ./ or ../ is relative to map_dir, the folder of the map file.
     """
     _require(map_config, MAP_KEYS, 'the map file')

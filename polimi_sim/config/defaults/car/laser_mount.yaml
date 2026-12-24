@@ -5,5 +5,5 @@ base_link_to_laser:
   x: 0.27     # m, forward
   y: 0.0      # m, left
   z: 0.11     # m, up
-  yaw: 0.0    # rad
+  yaw: 0.0    # rad, where the sensor's front points; the angle it calls its front is front_deg in lidar/<lidar>.yaml
   roll: 0.0   # rad; only 0 is supported: lidar_model casts upright, so the launch refuses |roll| > 0.1

@@ -31,20 +31,20 @@ class ScanGeometry:
     sweep_time: float       # s from the first to the last beam
 
 
-def scan_geometry(rate_hz: float, fov_deg: float, resolution_deg: float) -> ScanGeometry:
-    """Fields of a sensor that spins at `rate_hz` and fires every `resolution_deg`."""
+def scan_geometry(rate_hz: float, fov_deg: float, resolution_deg: float, front_deg: float = 0.0) -> ScanGeometry:
+    """Fields of a sensor that spins at `rate_hz`, fires every `resolution_deg` and has its middle beam at `front_deg`."""
     if rate_hz <= 0.0 or resolution_deg <= 0.0 or not 0.0 < fov_deg <= 360.0:
         raise ValueError('rate_hz and resolution_deg must be > 0, fov_deg in (0, 360]')
     beams_per_revolution = round(360.0 / resolution_deg)
     num_beams = round(fov_deg / resolution_deg) + 1
     scan_time = 1.0 / rate_hz
     time_increment = scan_time / beams_per_revolution
-    half_fov = math.radians(fov_deg) / 2.0
+    angle_min = math.radians(front_deg - fov_deg / 2.0)
     increment = math.radians(resolution_deg)
     return ScanGeometry(
         num_beams=num_beams,
-        angle_min=-half_fov,
-        angle_max=-half_fov + (num_beams - 1) * increment,
+        angle_min=angle_min,
+        angle_max=angle_min + (num_beams - 1) * increment,
         angle_increment=increment,
         time_increment=time_increment,
         scan_time=scan_time,

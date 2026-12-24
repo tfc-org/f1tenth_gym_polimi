@@ -54,6 +54,12 @@ def test_timing_fields(rate: float) -> None:
     assert g.sweep_time == pytest.approx(0.75 / rate)
 
 
+def test_a_front_at_180_deg_turns_only_the_angles() -> None:
+    turned = scan_geometry(40.0, 270.0, 0.2, front_deg=180.0)
+    assert (math.degrees(turned.angle_min), math.degrees(turned.angle_max)) == pytest.approx((45.0, 315.0))
+    assert (turned.num_beams, turned.sweep_time) == (SL450.num_beams, SL450.sweep_time)
+
+
 def test_sweep_is_18_75_ms_at_40_hz() -> None:
     assert SL450.sweep_time == pytest.approx(0.01875)
 

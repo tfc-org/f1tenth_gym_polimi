@@ -15,6 +15,7 @@ from launch_ros.actions import Node, SetRemap
 from polimi_sim.camera.intrinsics import OPTICAL_RPY, load_camera, load_camera_mount
 from polimi_sim.common.gym_config import (
     build_gym_config,
+    laser_yaw,
     load_body,
     load_lidar,
     load_mount,
@@ -107,10 +108,12 @@ def _setup(context: LaunchContext) -> list[LaunchDescriptionEntity]:
         mount = load_mount(mount_file)
     except ValueError as ex:
         raise RuntimeError(str(ex)) from ex
+    lidar = load_lidar(lidar_file)
+    yaw = laser_yaw(mount, lidar)
     body = load_body(path_of['body'])
     map_dir = os.path.dirname(map_file)
     world = {k: resolve_relative(str(v), map_dir) for k, v in load_yaml(map_file).get('world', {}).items()}
-    gym_params = build_gym_config(load_yaml(gym_file), load_yaml(map_file), load_lidar(lidar_file), mount, map_dir)
+    gym_params = build_gym_config(load_yaml(gym_file), load_yaml(map_file), lidar, mount, map_dir)
     preset = vehicle_preset(str(gym_params['bridge']['ros__parameters']['vehicle_params']))
     gym_config = write_gym_config(gym_params, f"{arg('map')}_{arg('lidar')}")
 
@@ -132,7 +135,7 @@ def _setup(context: LaunchContext) -> list[LaunchDescriptionEntity]:
             'lidar_map': str(world.get('room_lidar', '')),
             'mount_x': mount['x'],
             'mount_y': mount['y'],
-            'mount_yaw': mount['yaw'],
+            'mount_yaw': yaw,
         }, IDEAL_LIDAR if ideal else {}],
     )
     actuation_model = Node(
@@ -153,7 +156,7 @@ def _setup(context: LaunchContext) -> list[LaunchDescriptionEntity]:
         package='tf2_ros', executable='static_transform_publisher', name='static_baselink_to_laser',
         arguments=[
             '--x', str(mount['x']), '--y', str(mount['y']), '--z', str(mount['z']),
-            '--yaw', str(mount['yaw']), '--roll', str(mount['roll']),
+            '--yaw', str(yaw), '--roll', str(mount['roll']),
             '--frame-id', 'base_link', '--child-frame-id', 'laser',
         ],
     )

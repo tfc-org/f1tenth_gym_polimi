@@ -1,9 +1,10 @@
 import copy
+import math
 
 import pytest
 import yaml
 
-from polimi_sim.common.gym_config import build_gym_config, load_lidar, load_mount, write_gym_config
+from polimi_sim.common.gym_config import build_gym_config, laser_yaw, load_lidar, load_mount, write_gym_config
 
 BASE = {'bridge': {'ros__parameters': {'ego_drive_topic': 'sim/drive', 'scale': 1.0, 'kb_teleop': False}}}
 MAP = {'map_path': 'maps/Spielberg', 'sx': 0.0, 'sy': 0.0, 'stheta': 0.26}
@@ -22,6 +23,14 @@ def test_map_lidar_and_mount_end_up_in_the_gym_config() -> None:
     assert (params['scan_range_min'], params['scan_range_max']) == (0.05, 25.0)
     assert params['lidar_base_link_to_lidar_tf'] == [0.27, 0.0, 0.0]
     assert params['lidar_enabled'] is True and params['lidar_noise_std'] == 0.0
+
+
+def test_the_laser_frame_turns_with_the_front_of_the_sensor() -> None:
+    assert laser_yaw(MOUNT, LIDAR) == 0.0
+    assert abs(laser_yaw(MOUNT, dict(LIDAR, front_deg=180.0))) == pytest.approx(math.pi)
+    assert laser_yaw(dict(MOUNT, yaw=0.1), dict(LIDAR, front_deg=90.0)) == pytest.approx(0.1 - math.pi / 2)
+    turned = build_gym_config(BASE, MAP, dict(LIDAR, front_deg=180.0), MOUNT)
+    assert turned == build_gym_config(BASE, MAP, LIDAR, MOUNT)  # the gym's own scan keeps 0 at the front
 
 
 def test_map_and_lidar_are_independent() -> None:
