@@ -7,6 +7,7 @@
     rate_hz: 40.0              # SL450: 15 / 20 / 25 / 30 / 40
     fov_deg: 270.0
     resolution_deg: 0.2
+    front_deg: 180.0           # angle of the sensor's front in the scan: the SL450 counts from its cable, so 45..315
     blocks: 8                  # beam blocks per scan for motion distortion; 1 = no distortion
     publish_delay: 0.002       # s between the last beam and the message [VERIFY] driver latency
     stamp_at: 'start'          # 'start' | 'end' of the sweep [VERIFY] SL450 driver convention
@@ -15,7 +16,7 @@
     effects_enabled: true      # false = ideal ranges (no_return_value still applies)
     range_min: 0.05            # m
     range_max: 25.0            # m, what the driver reports (fixed at start)
-    no_return_value: 'inf'     # REP 117; any float as a string, e.g. '0.0' [VERIFY] what the driver emits
+    no_return_value: '0.0'     # what the SL450 driver emits (24 Dec 2026), not REP 117's 'inf'; any float as a string
     noise_std: 0.01            # m; 0.0 = off
     dropout_prob: 0.002        # per beam; 0.0 = off
     grazing_max_deg: 80.0      # incidence beyond this can be lost

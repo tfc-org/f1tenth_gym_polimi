@@ -12,6 +12,7 @@ pytest.importorskip('f1tenth_gym_ros')
 from f1tenth_gym.envs.track import Track  # noqa: E402
 from polimi_sim.common.gym_config import (  # noqa: E402
     build_gym_config,
+    laser_yaw,
     load_lidar,
     load_mount,
     load_yaml,
@@ -67,3 +68,14 @@ def test_cast_budget(caster: BlockCaster) -> None:
     per_scan_ms = (time.perf_counter() - t0) / runs * 1e3
     print(f'\n8-block scan of 1351 beams: {per_scan_ms:.3f} ms')
     assert per_scan_ms < 5.0
+
+
+def test_the_shipped_sl450_sees_the_same_walls_with_its_front_at_180_deg(track: Track, caster: BlockCaster) -> None:
+    lidar = load_lidar(f'{CONFIG}/lidar/sl450.yaml')
+    geometry = scan_geometry(lidar['rate_hz'], lidar['fov_deg'], lidar['resolution_deg'], lidar['front_deg'])
+    assert np.degrees([geometry.angle_min, geometry.angle_max]) == pytest.approx([45.0, 315.0])
+    mount = Pose2D(MOUNT.x, MOUNT.y, laser_yaw(load_mount(f'{CONFIG}/car/laser_mount.yaml'), lidar))
+    turned = distorted_scan(BlockCaster(track, geometry, 25.0, 8).cast, lambda t: START, mount, geometry, 8, 0.0)
+    plain = distorted_scan(caster.cast, lambda t: START, MOUNT, GEOMETRY, 8, 0.0)
+    assert np.median(np.abs(turned - plain)) < 0.01
+    assert np.median(np.abs(turned - plain[::-1])) > 0.1  # the corridor is not symmetric, so a mirrored scan would show

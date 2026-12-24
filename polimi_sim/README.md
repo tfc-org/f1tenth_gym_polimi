@@ -27,8 +27,8 @@ There is no mux here. Alone, `teleop_bridge` publishes `/cmd_vel` straight on `/
 |---|---|
 | `sim/gym.yaml` | the bridge's common parameters |
 | `maps/spielberg.yaml`, `maps/levine.yaml` | map and start pose (rear axle) |
-| `lidar/sl450.yaml` | the laser model |
-| `car/laser_mount.yaml` | `base_link` to `laser` |
+| `lidar/sl450.yaml` | the laser model; `front_deg` is the angle the sensor calls its front (SL450: 180, it counts from its cable) |
+| `car/laser_mount.yaml` | `base_link` to `laser`: where the sensor sits and its front points. The TF's yaw is this yaw minus `front_deg` |
 | `car/body.yaml` | track width and the servo clamp on each side |
 | `camera/gemini_335l.yaml` | camera profile (`720p30`), intrinsics, `plumb_bob` distortion |
 | `car/camera_mount.yaml` | `base_link` to `camera_link` (placeholder until chosen and measured) |
