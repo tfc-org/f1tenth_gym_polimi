@@ -1,5 +1,6 @@
 import math
 
+import cv2
 import numpy as np
 import pytest
 
@@ -89,3 +90,21 @@ def test_a_face_seen_from_behind_is_not_drawn() -> None:
     img = _render(Scene(floor=[_floor()], solids=[wall]))
     u, v = _expected_pixel((3.0, 0.0, 0.5))
     assert tuple(img[v, u]) == Scene().background
+
+
+# The first is our Gemini 335L at 848x480; the second bends the other way and needs nothing from outside the image.
+@pytest.mark.parametrize('d', [(-0.03099, 0.03337, -0.0003, 0.00009, -0.01119), (0.12, 0.03, 0.001, -0.0015, 0.0)])
+def test_a_distorted_image_has_no_undrawn_edge_and_keeps_its_points_in_place(d: tuple[float, ...]) -> None:
+    k = Intrinsics(848, 480, 407.394, 407.574, 423.425, 241.224, d)
+    pose = camera_in_world(0.0, 0.0, 0.0, MOUNT)
+    empty = Renderer(Scene(), k).render(*pose)
+    assert empty.shape == (480, 848, 3)
+    assert (empty == Scene().background).all()
+
+    point = np.array([1.0, 0.5, 0.0])
+    img = Renderer(Scene(floor=[_floor()], tape=[Polygon(_square(1.0, 0.5, 0.015), TAPE)]), k).render(*pose)
+    r, c = pose
+    pixel, _ = cv2.projectPoints(((point - c) @ r).reshape(1, 3), np.zeros(3), np.zeros(3), k.k, np.asarray(d))
+    dark = FLOOR[0] - img[200:, :, 0].astype(float)  # below the horizon there is only floor and tape
+    rows, columns = np.mgrid[200:480, 0:848]
+    assert ((dark * columns).sum() / dark.sum(), (dark * rows).sum() / dark.sum()) == pytest.approx(tuple(pixel.ravel()), abs=0.5)

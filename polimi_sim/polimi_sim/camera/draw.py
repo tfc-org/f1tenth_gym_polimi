@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import cv2
 import numpy as np
@@ -49,6 +50,14 @@ class Renderer:
 
     def __init__(self, scene: Scene, intrinsics: Intrinsics) -> None:
         k = intrinsics
+        self._maps = distortion_maps(k)
+        if self._maps is not None:
+            # The distorted image also takes pixels from just outside the ideal one: draw those too, or its edge stays black.
+            u, v = self._maps
+            left, top = max(0, math.ceil(-u.min())), max(0, math.ceil(-v.min()))
+            right, bottom = max(0, math.ceil(u.max()) - (k.width - 1)), max(0, math.ceil(v.max()) - (k.height - 1))
+            self._maps = (u + left, v + top)
+            k = replace(k, width=k.width + left + right, height=k.height + top + bottom, cx=k.cx + left, cy=k.cy + top)
         self._k = k
         self._scene = scene
         self._planes = np.array([
@@ -58,7 +67,6 @@ class Renderer:
             [0.0, 1.0, (k.cy + MARGIN) / k.fy, 0.0],
             [0.0, -1.0, (k.height - 1 + MARGIN - k.cy) / k.fy, 0.0],
         ])
-        self._maps = distortion_maps(k)
         self._centres = np.array([p.points.mean(axis=0) for p in scene.solids]).reshape(-1, 3)
         self._normals = np.array([p.normal if p.normal is not None else np.zeros(3) for p in scene.solids]).reshape(-1, 3)
         self._two_sided = np.array([p.normal is None for p in scene.solids], dtype=bool)
