@@ -39,7 +39,9 @@ class CameraModelNode(Node):
         p = declare(self, {
             'scene': '',
             'tape': '',
-            'camera_file': '',
+            'camera_mode': '',
+            'camera_calibration': '',
+            'camera_profiles': '',
             'profile': '',
             'mount_x': 0.2,
             'mount_y': 0.0,
@@ -59,10 +61,11 @@ class CameraModelNode(Node):
             'benchmark_dir': '~/ws/runs/benchmarks',
             'benchmark_after': 60.0,
         })
-        if not (p['scene'] and p['tape'] and p['camera_file']):
-            raise ValueError('scene, tape and camera_file are required: the launch takes them from the world and the overlay')
+        if not (p['scene'] and p['tape'] and p['camera_mode'] and p['camera_calibration']):
+            raise ValueError('scene, tape, camera_mode and camera_calibration are required: '
+                             'the launch takes them from the world and the overlay')
         cv2.setNumThreads(p['opencv_threads'])
-        camera = load_camera(p['camera_file'], p['profile'])
+        camera = load_camera(p['camera_mode'], p['camera_calibration'], p['camera_profiles'], p['profile'])
         k = camera.intrinsics
         mount = {key: float(p[f'mount_{key}']) for key in ('x', 'y', 'z', 'roll', 'pitch', 'yaw')}
         self._camera = camera

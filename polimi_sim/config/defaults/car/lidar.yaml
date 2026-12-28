@@ -1,0 +1,4 @@
+# Default: stock f1tenth / datasheet values, not a measured car. Pass config_dir:= for a real car.
+# What the car's LiDAR runs with. The rest of the simulated sensor (beams, noise) is in sim/lidar/<lidar>.yaml.
+rate_hz: 40.0      # SL450: 15 / 20 / 25 / 30 / 40
+front_deg: 180.0   # angle of the sensor's front in the scan: the SL450 counts from its cable, so 45..315

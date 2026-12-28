@@ -1,0 +1,8 @@
+# Default: stock f1tenth / datasheet values, not a measured car. Pass config_dir:= for a real car.
+# Camera modes the simulator can draw instead of the car's: camera_profile:=<name>.
+# The lens values are the car's for that size (car/camera_calibration.yaml), unless the profile has its own: fx, fy, cx, cy, d.
+profiles:
+  720p30:
+    width: 1280
+    height: 720
+    rate_hz: 30.0

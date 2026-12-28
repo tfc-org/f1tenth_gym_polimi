@@ -13,6 +13,7 @@ from f1tenth_gym.envs.track import Track  # noqa: E402
 from polimi_sim.common.gym_config import (  # noqa: E402
     build_gym_config,
     laser_yaw,
+    load_car_lidar,
     load_lidar,
     load_mount,
     load_yaml,
@@ -32,8 +33,8 @@ START = Pose2D(-12.0, 0.0, 0.0)
 def track(tmp_path_factory: pytest.TempPathFactory) -> Track:
     gym_config = build_gym_config(
         load_yaml(f'{CONFIG}/sim/gym.yaml'),
-        load_yaml(f'{CONFIG}/maps/levine.yaml'),
-        load_lidar(f'{CONFIG}/lidar/sl450.yaml'),
+        load_yaml(f'{CONFIG}/sim/maps/levine.yaml'),
+        load_lidar(f'{CONFIG}/sim/lidar/sl450.yaml'),
         load_mount(f'{CONFIG}/car/laser_mount.yaml'),
     )
     path = tmp_path_factory.mktemp('gym') / 'gym.yaml'
@@ -71,7 +72,7 @@ def test_cast_budget(caster: BlockCaster) -> None:
 
 
 def test_the_shipped_sl450_sees_the_same_walls_with_its_front_at_180_deg(track: Track, caster: BlockCaster) -> None:
-    lidar = load_lidar(f'{CONFIG}/lidar/sl450.yaml')
+    lidar = {**load_lidar(f'{CONFIG}/sim/lidar/sl450.yaml'), **load_car_lidar(f'{CONFIG}/car/lidar.yaml')}
     geometry = scan_geometry(lidar['rate_hz'], lidar['fov_deg'], lidar['resolution_deg'], lidar['front_deg'])
     assert np.degrees([geometry.angle_min, geometry.angle_max]) == pytest.approx([45.0, 315.0])
     mount = Pose2D(MOUNT.x, MOUNT.y, laser_yaw(load_mount(f'{CONFIG}/car/laser_mount.yaml'), lidar))

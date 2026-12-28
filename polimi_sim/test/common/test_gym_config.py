@@ -1,10 +1,18 @@
 import copy
 import math
+import pathlib
 
 import pytest
 import yaml
 
-from polimi_sim.common.gym_config import build_gym_config, laser_yaw, load_lidar, load_mount, write_gym_config
+from polimi_sim.common.gym_config import (
+    build_gym_config,
+    laser_yaw,
+    load_car_lidar,
+    load_lidar,
+    load_mount,
+    write_gym_config,
+)
 
 BASE = {'bridge': {'ros__parameters': {'ego_drive_topic': 'sim/drive', 'scale': 1.0, 'kb_teleop': False}}}
 MAP = {'map_path': 'maps/Spielberg', 'sx': 0.0, 'sy': 0.0, 'stheta': 0.26}
@@ -88,3 +96,14 @@ def test_a_rolled_laser_is_refused(tmp_path) -> None:  # noqa: ANN001
         load_mount(str(mount_file))
     mount_file.write_text(yaml.safe_dump({'base_link_to_laser': {**MOUNT, 'roll': 0.05}}))
     assert load_mount(str(mount_file))['roll'] == 0.05
+
+
+def test_the_cars_lidar_file_gives_the_rate_and_the_front_and_nothing_of_the_driver(tmp_path: pathlib.Path) -> None:
+    path = tmp_path / 'lidar.yaml'
+    path.write_text('address: 192.168.1.2\nrate_hz: 40\nfront_deg: 180\n')
+    lidar = load_car_lidar(str(path))
+    assert lidar == {'rate_hz': 40.0, 'front_deg': 180.0}
+    assert all(isinstance(value, float) for value in lidar.values())  # lidar_model refuses an integer
+    path.write_text('address: 192.168.1.2\nrate_hz: 40\n')
+    with pytest.raises(ValueError, match='lidar.yaml is missing front_deg'):
+        load_car_lidar(str(path))

@@ -12,11 +12,12 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node, SetRemap
 
-from polimi_sim.camera.intrinsics import OPTICAL_RPY, load_camera, load_camera_mount
+from polimi_sim.camera.intrinsics import DEFAULT_CAMERA, OPTICAL_RPY, camera_files, load_camera, load_camera_mount
 from polimi_sim.common.gym_config import (
     build_gym_config,
     laser_yaw,
     load_body,
+    load_car_lidar,
     load_lidar,
     load_mount,
     load_yaml,
@@ -79,9 +80,9 @@ def _setup(context: LaunchContext) -> list[LaunchDescriptionEntity]:
             raise RuntimeError(f'make_world {world_source}: {ex}') from ex
     defaults = os.path.join(get_package_share_directory('polimi_sim'), 'config', 'defaults')
     relative = {
-        'map': f"maps/{arg('map')}.yaml", 'lidar': f"lidar/{arg('lidar')}.yaml",
+        'map': f"sim/maps/{arg('map')}.yaml", 'lidar': f"sim/lidar/{arg('lidar')}.yaml", 'car_lidar': 'car/lidar.yaml',
         'mount': 'car/laser_mount.yaml', 'body': 'car/body.yaml', 'gym': 'sim/gym.yaml',
-        'actuation': 'actuation_model.yaml', 'odom': 'odom_model.yaml', 'teleop': 'teleop_bridge.yaml',
+        'actuation': 'sim/actuation_model.yaml', 'odom': 'sim/odom_model.yaml', 'teleop': 'sim/teleop_bridge.yaml',
     }
     overrides = {'actuation': arg('actuation_params'), 'odom': arg('odom_params'), 'teleop': arg('teleop_params')}
     camera = arg('camera')
@@ -89,9 +90,9 @@ def _setup(context: LaunchContext) -> list[LaunchDescriptionEntity]:
         files = {k: resolve(rel, config_dir, defaults) for k, rel in relative.items() if not overrides.get(k)}
         has_scene = 'scene' in load_yaml(files['map'].path).get('world', {})
         if has_scene and camera != 'none':
-            files['camera'] = resolve(f'camera/{camera}.yaml', config_dir, defaults)
+            files.update(camera_files(camera, arg('camera_profile'), config_dir, defaults))
             files['camera_mount'] = resolve('car/camera_mount.yaml', config_dir, defaults)
-    except FileNotFoundError as ex:
+    except (FileNotFoundError, ValueError) as ex:
         raise RuntimeError(str(ex)) from ex
     info, warnings = report(list(files.values()), config_dir)
     logger = launch.logging.get_logger('sim_car')
@@ -106,9 +107,10 @@ def _setup(context: LaunchContext) -> list[LaunchDescriptionEntity]:
     map_file, lidar_file, mount_file, gym_file = (path_of[k] for k in ('map', 'lidar', 'mount', 'gym'))
     try:
         mount = load_mount(mount_file)
+        car_lidar = load_car_lidar(path_of['car_lidar'])
     except ValueError as ex:
         raise RuntimeError(str(ex)) from ex
-    lidar = load_lidar(lidar_file)
+    lidar = {**load_lidar(lidar_file), **car_lidar}
     yaw = laser_yaw(mount, lidar)
     body = load_body(path_of['body'])
     map_dir = os.path.dirname(map_file)
@@ -130,7 +132,7 @@ def _setup(context: LaunchContext) -> list[LaunchDescriptionEntity]:
     )
     lidar_model = Node(
         package='polimi_sim', executable='lidar_model', name='lidar_model', output='screen',
-        parameters=[lidar_file, {
+        parameters=[lidar_file, car_lidar, {
             'sim_config': gym_config,
             'lidar_map': str(world.get('room_lidar', '')),
             'mount_x': mount['x'],
@@ -179,10 +181,12 @@ def _setup(context: LaunchContext) -> list[LaunchDescriptionEntity]:
             parameters=[{'tape': world['tape'], 'world': arg('map'), 'lr': preset.lr,
                          'track_width': body['track_width']}],
         ))
-    if 'camera' in path_of:
-        nodes += _camera_nodes(path_of['camera'], path_of['camera_mount'], arg('camera_profile'), world, arg('map'))
+    if 'camera_mount' in path_of:
+        keys: tuple[str, ...] = ('camera_mode', 'camera_calibration', 'camera_profiles')
+        camera_paths = {k: path_of[k] for k in keys if k in path_of}
+        nodes += _camera_nodes(camera_paths, path_of['camera_mount'], arg('camera_profile'), world, arg('map'))
     elif not has_scene:
-        logger.info(f"camera: off, maps/{arg('map')}.yaml has no world: block (the camera draws room worlds only)")
+        logger.info(f"camera: off, sim/maps/{arg('map')}.yaml has no world: block (the camera draws room worlds only)")
     else:
         logger.info('camera: off (camera:=none)')
     return nodes
@@ -197,10 +201,10 @@ def camera_tf_arguments(mount: dict[str, float], color_in_link: tuple[float, flo
             + ['--frame-id', 'camera_link', '--child-frame-id', 'camera_color_optical_frame'])
 
 
-def _camera_nodes(camera_file: str, mount_file: str, profile: str, world: dict[str, str], name: str) -> list[Node]:
+def _camera_nodes(files: dict[str, str], mount_file: str, profile: str, world: dict[str, str], name: str) -> list[Node]:
     """camera_model and the camera's static TFs: base_link -> camera_link (the mount), camera_link -> optical frame."""
     try:
-        camera = load_camera(camera_file, profile)
+        camera = load_camera(**files, profile=profile)
         mount = load_camera_mount(mount_file)
     except ValueError as ex:
         raise RuntimeError(str(ex)) from ex
@@ -212,7 +216,7 @@ def _camera_nodes(camera_file: str, mount_file: str, profile: str, world: dict[s
              arguments=optical_args),
         Node(
             package='polimi_sim', executable='camera_model', name='camera_model', output='screen',
-            parameters=[{'scene': world['scene'], 'tape': world['tape'], 'camera_file': camera_file, 'profile': camera.profile,
+            parameters=[{'scene': world['scene'], 'tape': world['tape'], **files, 'profile': profile,
                          'world': name, **{f'mount_{key}': value for key, value in mount.items()}}],
         ),
     ]
@@ -220,19 +224,19 @@ def _camera_nodes(camera_file: str, mount_file: str, profile: str, world: dict[s
 
 def generate_launch_description() -> LaunchDescription:
     arguments = [
-        ('map', 'spielberg', 'Map: a file name in maps/ (defaults: spielberg | levine).'),
-        ('lidar', 'sl450', 'Laser: a file name in lidar/.'),
+        ('map', 'spielberg', 'Map: a file name in sim/maps/ (defaults: spielberg | levine).'),
+        ('lidar', 'sl450', "Laser: a file name in sim/lidar/; its rate and front are the car's (car/lidar.yaml)."),
         ('config_dir', '', "A car's config directory; each file it lacks comes from the defaults."),
         ('maps_dir', '~/ws/maps', 'Room worlds: <maps_dir>/src/<map>.yaml is regenerated into config_dir at start.'),
-        ('actuation_params', '', 'actuation_model parameter file; empty = actuation_model.yaml from the overlay.'),
-        ('odom_params', '', 'odom_model parameter file; empty = odom_model.yaml from the overlay.'),
-        ('teleop_params', '', 'teleop_bridge parameter file; empty = teleop_bridge.yaml from the overlay.'),
+        ('actuation_params', '', 'actuation_model parameter file; empty = sim/actuation_model.yaml from the overlay.'),
+        ('odom_params', '', 'odom_model parameter file; empty = sim/odom_model.yaml from the overlay.'),
+        ('teleop_params', '', 'teleop_bridge parameter file; empty = sim/teleop_bridge.yaml from the overlay.'),
         ('teleop_topic', 'ackermann_cmd', 'teleop_bridge output: ackermann_cmd drives directly; polimi_bringup sets teleop (its mux).'),
         ('ideal', 'false', 'true: no sensor or actuator imperfections, and debug_map_to_odom truth.'),
         ('debug_map_to_odom', 'off', 'map -> odom for debugging: off | static | truth. off with SLAM.'),
         ('foxglove_port', '8765', 'Port foxglove_bridge listens on; the scripts pass FOXGLOVE_PORT, published 1:1 on the host.'),
-        ('camera', 'gemini_335l', 'Camera: a file name in camera/, drawn on a map with a world: block; none = no camera.'),
-        ('camera_profile', '', "The camera file's profile (720p30); empty = the file's own."),
+        ('camera', DEFAULT_CAMERA, 'Camera: a file name in sim/camera/, drawn on a map with a world: block; none = no camera.'),
+        ('camera_profile', '', "A mode in the camera's file (720p30); empty = the car's own mode (car/camera.yaml)."),
     ]
     return LaunchDescription([
         *[DeclareLaunchArgument(n, default_value=d, description=h) for n, d, h in arguments],

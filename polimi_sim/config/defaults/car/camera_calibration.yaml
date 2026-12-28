@@ -1,0 +1,19 @@
+# Default: stock f1tenth / datasheet values, not a measured car. Pass config_dir:= for a real car.
+# The colour camera's lens values, one entry per image size. A car's own come from its /camera/color/camera_info.
+sizes:
+  1280x720:
+    # Pinhole of the 1280x720 crop of the 1280x800 colour sensor, square pixels, centred:
+    # fx = fy = 640 / tan(94 deg / 2) = 596.8 px, from the 94 x 68 deg colour FOV of the full sensor
+    # (Orbbec Gemini 330 series datasheet, document and page not checked) [VERIFY]. Vertical FOV of the crop
+    # 2 atan(360 / 596.8) = 62.2 deg; the full sensor's 400 rows give 67.7 deg, consistent with the 68.
+    fx: 596.8
+    fy: 596.8
+    cx: 639.5               # image centre, pixel-centre convention
+    cy: 359.5
+    d: [0.0, 0.0, 0.0, 0.0, 0.0]  # plumb_bob: k1 k2 p1 p2 k3
+# camera_link -> colour sensor (camera_link at the depth / left IR origin, x forward, y left, z up).
+# 23.75 mm between the left IR and the colour sensor; colour on the right IR's side (-y).
+color_in_camera_link:
+  x: 0.0
+  y: -0.02375
+  z: 0.0
