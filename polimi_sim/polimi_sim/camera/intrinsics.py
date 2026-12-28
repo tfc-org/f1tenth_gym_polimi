@@ -1,4 +1,4 @@
-"""The camera file (profiles, intrinsics, plumb_bob distortion), the mount and the camera's pose. No ROS imports."""
+"""The camera's mode and lens values (plumb_bob distortion), its mount and its pose. No ROS imports."""
 from __future__ import annotations
 
 import math
@@ -9,9 +9,14 @@ import cv2
 import numpy as np
 import numpy.typing as npt
 
-from polimi_sim.common.gym_config import load_yaml
+from polimi_sim.common.gym_config import load_yaml, require
+from polimi_sim.common.overlay import Resolved, resolve
 
 FloatArray = npt.NDArray[np.float64]
+MODE_KEYS: tuple[str, ...] = ('color_width', 'color_height', 'color_fps')
+LENS_KEYS: tuple[str, ...] = ('fx', 'fy', 'cx', 'cy', 'd')
+DEFAULT_CAMERA = 'gemini_335l'
+CAR_MODE = 'car'
 MOUNT_KEYS: tuple[str, ...] = ('x', 'y', 'z', 'roll', 'pitch', 'yaw')
 BODY_TO_OPTICAL: FloatArray = np.array([[0.0, 0.0, 1.0], [-1.0, 0.0, 0.0], [0.0, -1.0, 0.0]])
 OPTICAL_RPY: tuple[float, float, float] = (-math.pi / 2, 0.0, -math.pi / 2)
@@ -41,7 +46,7 @@ class Intrinsics:
 
 @dataclass(frozen=True)
 class Camera:
-    """One profile of a camera file; color_in_link is camera_link -> colour sensor in m."""
+    """What to draw: the car's mode or a profile of the simulator; color_in_link is camera_link -> colour sensor in m."""
 
     profile: str
     rate_hz: float
@@ -49,32 +54,54 @@ class Camera:
     color_in_link: tuple[float, float, float]
 
 
-def load_camera(path: str, profile: str = '') -> Camera:
-    """One profile of a camera file; empty profile = the file's `profile`."""
-    content = load_yaml(path)
-    name = profile or str(content.get('profile', ''))
-    profiles: dict[str, Any] = content.get('profiles', {})
-    if name not in profiles:
-        raise ValueError(f'{path}: no profile {name!r} (has {", ".join(profiles) or "none"})')
-    p = profiles[name]
-    if p.get('distortion_model', 'plumb_bob') != 'plumb_bob':
-        raise ValueError(f'{path}: only plumb_bob distortion is drawn (rational_polynomial is deferred, O-29)')
-    d = tuple(float(v) for v in p.get('d', [0.0] * 5))
+def camera_files(camera: str, profile: str, config_dir: str, defaults_dir: str) -> dict[str, Resolved]:
+    """load_camera's files: the car's mode and lens values, and for a profile the simulator's list of modes."""
+    profiles = resolve(f'sim/camera/{camera}.yaml', config_dir, defaults_dir)
+    if not profile and camera != DEFAULT_CAMERA:
+        raise ValueError(f"camera {camera} needs a profile (has {', '.join(load_yaml(profiles.path).get('profiles', {}))}): "
+                         "without one the car's own camera is drawn")
+    files = {'camera_mode': resolve('car/camera.yaml', config_dir, defaults_dir),
+             'camera_calibration': resolve('car/camera_calibration.yaml', config_dir, defaults_dir)}
+    return {**files, 'camera_profiles': profiles} if profile else files
+
+
+def load_camera(camera_mode: str, camera_calibration: str, camera_profiles: str = '', profile: str = '') -> Camera:
+    """The car's mode, or a profile of the simulator's file; the lens values are the profile's own, else the car's for that size."""
+    calibration = load_yaml(camera_calibration)
+    lens: dict[str, Any] = {}
+    if profile:
+        profiles: dict[str, Any] = load_yaml(camera_profiles).get('profiles', {})
+        if profile not in profiles:
+            raise ValueError(f'{camera_profiles}: no profile {profile!r} (has {", ".join(profiles) or "none"})')
+        p, lens_source = profiles[profile], f'{camera_profiles}: {profile}'
+        require(p, ('width', 'height', 'rate_hz'), lens_source)
+        width, height, rate_hz = int(p['width']), int(p['height']), float(p['rate_hz'])
+        lens = {k: p[k] for k in LENS_KEYS if k in p}
+    else:
+        mode = load_yaml(camera_mode)
+        require(mode, MODE_KEYS, camera_mode)
+        width, height, rate_hz = int(mode['color_width']), int(mode['color_height']), float(mode['color_fps'])
+    if not lens:
+        sizes: dict[str, Any] = calibration.get('sizes', {})
+        size = f'{width}x{height}'
+        if size not in sizes:
+            raise ValueError(f'{camera_calibration}: no lens values for {size}, mode {profile or CAR_MODE} '
+                             f'(has {", ".join(sizes) or "none"})')
+        lens, lens_source = sizes[size], f'{camera_calibration}: {size}'
+    require(lens, LENS_KEYS, lens_source)
+    d = tuple(float(v) for v in lens['d'])
     if len(d) != 5:
-        raise ValueError(f'{path}: plumb_bob takes 5 coefficients, got {len(d)}')
-    intrinsics = Intrinsics(int(p['width']), int(p['height']), float(p['fx']), float(p['fy']),
-                            float(p['cx']), float(p['cy']), d)
-    offset = content.get('color_in_camera_link', {})
-    return Camera(name, float(p['rate_hz']), intrinsics,
+        raise ValueError(f'{lens_source}: d takes the 5 plumb_bob coefficients, got {len(d)}')
+    intrinsics = Intrinsics(width, height, float(lens['fx']), float(lens['fy']), float(lens['cx']), float(lens['cy']), d)
+    offset = calibration.get('color_in_camera_link', {})
+    return Camera(profile or CAR_MODE, rate_hz, intrinsics,
                   (float(offset.get('x', 0.0)), float(offset.get('y', 0.0)), float(offset.get('z', 0.0))))
 
 
 def load_camera_mount(path: str) -> dict[str, float]:
     """base_link -> camera_link: x, y, z, roll, pitch, yaw."""
     mount = load_yaml(path).get('base_link_to_camera_link', {})
-    missing = [k for k in MOUNT_KEYS if k not in mount]
-    if missing:
-        raise ValueError(f'{path} is missing {", ".join(missing)}')
+    require(mount, MOUNT_KEYS, path)
     return {k: float(mount[k]) for k in MOUNT_KEYS}
 
 

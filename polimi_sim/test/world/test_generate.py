@@ -89,7 +89,7 @@ def test_the_maps_and_the_lidar_slice(tmp_path: pathlib.Path) -> None:
 def test_the_config_names_the_world_and_nothing_turns_on_the_gyms_laps(tmp_path: pathlib.Path) -> None:
     source, config = _write(tmp_path, SOURCE)
     generate(source, config, CAR, 'sim_world')
-    map_file = pathlib.Path(config) / 'maps' / 'demo.yaml'
+    map_file = pathlib.Path(config) / 'sim' / 'maps' / 'demo.yaml'
     entry = yaml.safe_load(map_file.read_text())
     for path in (entry['map_path'], *entry['world'].values()):
         assert path.startswith('./') and os.path.isfile(resolve_relative(path, str(map_file.parent)))
@@ -102,7 +102,7 @@ def test_the_config_names_the_world_and_nothing_turns_on_the_gyms_laps(tmp_path:
 def test_the_start_puts_the_rear_axle_on_the_centre_line(tmp_path: pathlib.Path) -> None:
     source, config = _write(tmp_path, SOURCE)
     generate(source, config, CAR, 'sim_world')
-    entry = yaml.safe_load((pathlib.Path(config) / 'maps' / 'demo.yaml').read_text())
+    entry = yaml.safe_load((pathlib.Path(config) / 'sim' / 'maps' / 'demo.yaml').read_text())
     assert (entry['sx'], entry['sy'], entry['stheta']) == pytest.approx((2.875 + 2.0, 2.25, 0.0), abs=1e-3)
 
 

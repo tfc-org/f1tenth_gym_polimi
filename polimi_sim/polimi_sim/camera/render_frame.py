@@ -14,9 +14,11 @@ import numpy as np
 
 from polimi_sim.camera.draw import Renderer
 from polimi_sim.camera.intrinsics import (
+    DEFAULT_CAMERA,
     FloatArray,
     Intrinsics,
     OpticalMount,
+    camera_files,
     camera_in_world,
     load_camera,
     load_camera_mount,
@@ -96,12 +98,12 @@ def _defaults_dir() -> str:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog='render_frame', description=__doc__.splitlines()[0])
-    parser.add_argument('world', help='a generated world: <config-dir>/maps/<world>.yaml')
+    parser.add_argument('world', help='a generated world: <config-dir>/sim/maps/<world>.yaml')
     parser.add_argument('--pose', nargs=3, type=float, metavar=('X', 'Y', 'YAW'), help='rear axle in the world, yaw in rad')
-    parser.add_argument('--profile', default='', help="the camera file's profile (default: its own)")
+    parser.add_argument('--profile', default='', help="a mode in the --camera file (default: the car's own)")
     parser.add_argument('--out', default='frame.png', help='colour PNG to write')
     parser.add_argument('--footprint', action='store_true', help='print the floor the camera sees and where both lines come into view')
-    parser.add_argument('--camera', default='gemini_335l', help='a file name in camera/')
+    parser.add_argument('--camera', default=DEFAULT_CAMERA, help='a file name in sim/camera/')
     parser.add_argument('--config-dir', default=os.path.expanduser('~/ws/config'), help="the car's config directory")
     parser.add_argument('--maps-dir', default=os.path.expanduser('~/ws/maps'), help='where <world> has its source, for --footprint')
     args = parser.parse_args(argv)
@@ -111,10 +113,11 @@ def main(argv: list[str] | None = None) -> None:
 
     try:
         defaults = _defaults_dir()
-        camera = load_camera(resolve(f'camera/{args.camera}.yaml', args.config_dir, defaults).path, args.profile)
+        files = camera_files(args.camera, args.profile, args.config_dir, defaults)
+        camera = load_camera(**{key: file.path for key, file in files.items()}, profile=args.profile)
         mount = optical_mount(load_camera_mount(resolve('car/camera_mount.yaml', args.config_dir, defaults).path),
                               camera.color_in_link)
-        map_file = os.path.join(args.config_dir, 'maps', f'{args.world}.yaml')
+        map_file = os.path.join(args.config_dir, 'sim', 'maps', f'{args.world}.yaml')
         world = {key: resolve_relative(str(v), os.path.dirname(map_file)) for key, v in load_yaml(map_file).get('world', {}).items()}
         if 'scene' not in world:
             raise ValueError(f'{map_file} has no world: block (render_frame draws room worlds only)')

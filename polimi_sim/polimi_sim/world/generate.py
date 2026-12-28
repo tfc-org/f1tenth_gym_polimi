@@ -1,6 +1,6 @@
 """make_world: one world source file -> the maps, the camera scene and the truth the simulator needs.
 
-Writes into <maps>/<world>/ (the source is <maps>/src/<world>.yaml) and <config>/maps/<world>.yaml.
+Writes into <maps>/<world>/ (the source is <maps>/src/<world>.yaml) and <config>/sim/maps/<world>.yaml.
 The output is byte-for-byte the same for the same inputs, so regenerating at every start leaves
 git clean. No ROS imports.
 """
@@ -118,7 +118,7 @@ def generate(
     name = os.path.splitext(os.path.basename(source_path))[0]
     maps_dir = os.path.dirname(os.path.dirname(os.path.abspath(source_path)))
     out_dir = os.path.join(maps_dir, name)
-    config_maps = os.path.join(config_dir, 'maps')
+    config_maps = os.path.join(config_dir, 'sim', 'maps')
     os.makedirs(out_dir, exist_ok=True)
     os.makedirs(config_maps, exist_ok=True)
 

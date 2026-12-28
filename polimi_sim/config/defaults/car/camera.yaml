@@ -1,0 +1,6 @@
+# Default: stock f1tenth / datasheet values, not a measured car. Pass config_dir:= for a real car.
+# The mode the car's camera runs in, with the names of orbbec_camera's arguments. A car's own file can hold any other
+# argument of the driver: the simulator reads these three. Values: the driver's defaults for the Gemini 335L.
+color_width: 1280
+color_height: 720
+color_fps: 30

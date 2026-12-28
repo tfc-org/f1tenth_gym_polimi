@@ -13,6 +13,7 @@ from polimi_sim.common.se2 import wrap_angle
 
 MAP_KEYS: tuple[str, ...] = ('map_path', 'sx', 'sy', 'stheta')
 LIDAR_KEYS: tuple[str, ...] = ('fov_deg', 'resolution_deg', 'range_min', 'range_max')
+CAR_LIDAR_KEYS: tuple[str, ...] = ('rate_hz', 'front_deg')
 MOUNT_KEYS: tuple[str, ...] = ('x', 'y', 'z', 'yaw', 'roll')
 MAX_ROLL = 0.1
 BODY_KEYS: tuple[str, ...] = ('track_width', 'steer_max_left', 'steer_max_right')
@@ -26,7 +27,7 @@ def load_yaml(path: str) -> dict[str, Any]:
     return content
 
 
-def _require(values: dict[str, Any], keys: tuple[str, ...], what: str) -> None:
+def require(values: dict[str, Any], keys: tuple[str, ...], what: str) -> None:
     missing = [key for key in keys if key not in values]
     if missing:
         raise ValueError(f'{what} is missing {", ".join(missing)}')
@@ -35,7 +36,7 @@ def _require(values: dict[str, Any], keys: tuple[str, ...], what: str) -> None:
 def load_mount(path: str) -> dict[str, float]:
     """base_link -> laser: x, y, z, yaw, roll. A rolled laser is refused: lidar_model and the gym cast upright."""
     mount = load_yaml(path).get('base_link_to_laser', {})
-    _require(mount, MOUNT_KEYS, path)
+    require(mount, MOUNT_KEYS, path)
     values = {key: float(mount[key]) for key in MOUNT_KEYS}
     if abs(values['roll']) > MAX_ROLL:
         raise ValueError(f"{path}: roll {values['roll']:.4f} rad is not supported: lidar_model and the gym cast the scan "
@@ -46,7 +47,7 @@ def load_mount(path: str) -> dict[str, float]:
 def load_body(path: str) -> dict[str, float]:
     """car/body.yaml: track width and the servo clamp on each side."""
     body = load_yaml(path)
-    _require(body, BODY_KEYS, path)
+    require(body, BODY_KEYS, path)
     return {key: float(body[key]) for key in BODY_KEYS}
 
 
@@ -60,8 +61,15 @@ def resolve_relative(path: str, base_dir: str) -> str:
 def load_lidar(path: str) -> dict[str, Any]:
     """The parameters of a lidar_model parameter file."""
     lidar: dict[str, Any] = load_yaml(path).get('/**', {}).get('ros__parameters', {})
-    _require(lidar, LIDAR_KEYS, path)
+    require(lidar, LIDAR_KEYS, path)
     return lidar
+
+
+def load_car_lidar(path: str) -> dict[str, float]:
+    """car/lidar.yaml: what the car's LiDAR runs with, as lidar_model's parameters. The driver's own keys are left out."""
+    lidar = load_yaml(path)
+    require(lidar, CAR_LIDAR_KEYS, path)
+    return {key: float(lidar[key]) for key in CAR_LIDAR_KEYS}
 
 
 def laser_yaw(mount: dict[str, float], lidar: dict[str, Any]) -> float:
@@ -83,8 +91,8 @@ def build_gym_config(
     noise. A map_path
     starting with ./ or ../ is relative to map_dir, the folder of the map file.
     """
-    _require(map_config, MAP_KEYS, 'the map file')
-    _require(lidar, LIDAR_KEYS, 'the lidar file')
+    require(map_config, MAP_KEYS, 'the map file')
+    require(lidar, LIDAR_KEYS, 'the lidar file')
     config = copy.deepcopy(base)
     params: dict[str, Any] = config['bridge']['ros__parameters']
     params.update({key: value for key, value in map_config.items() if key != 'world'})  # world: for polimi_sim's nodes

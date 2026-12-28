@@ -1,13 +1,11 @@
 # Default: stock f1tenth / datasheet values, not a measured car. Pass config_dir:= for a real car.
 # Orbbec Pulsar SL450. Parameters of polimi_sim's lidar_model; the gym's own LiDAR (collision
-# checks, /sim/scan_unused) takes fov, resolution and ranges from here too.
+# checks, /sim/scan_unused) takes fov, resolution and ranges from here too. Its rate and front are the car's: car/lidar.yaml.
 # The effect parameters (second block) can be changed while running: ros2 param set /lidar_model noise_std 0.0
 /**:
   ros__parameters:
-    rate_hz: 40.0              # SL450: 15 / 20 / 25 / 30 / 40
     fov_deg: 270.0
     resolution_deg: 0.2
-    front_deg: 180.0           # angle of the sensor's front in the scan: the SL450 counts from its cable, so 45..315
     blocks: 8                  # beam blocks per scan for motion distortion; 1 = no distortion
     publish_delay: 0.002       # s between the last beam and the message [VERIFY] driver latency
     stamp_at: 'start'          # 'start' | 'end' of the sweep [VERIFY] SL450 driver convention

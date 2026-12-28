@@ -21,33 +21,49 @@ There is no mux here. Alone, `teleop_bridge` publishes `/cmd_vel` straight on `/
 
 ## Configs
 
+Two folders. `car/` says what the car is and what its sensors run with: the simulator copies it, and the car's own launch can read the same files. `sim/` is only the simulator's: the car never needs it.
+
 `config/defaults/` holds every file the launch needs, at stock f1tenth and datasheet values, never a measured car; each file says so on its first line:
 
 | File | What |
 |---|---|
-| `sim/gym.yaml` | the bridge's common parameters |
-| `maps/spielberg.yaml`, `maps/levine.yaml` | map and start pose (rear axle) |
-| `lidar/sl450.yaml` | the laser model; `front_deg` is the angle the sensor calls its front (SL450: 180, it counts from its cable) |
-| `car/laser_mount.yaml` | `base_link` to `laser`: where the sensor sits and its front points. The TF's yaw is this yaw minus `front_deg` |
 | `car/body.yaml` | track width and the servo clamp on each side |
-| `camera/gemini_335l.yaml` | camera profile (`720p30`), intrinsics, `plumb_bob` distortion |
+| `car/laser_mount.yaml` | `base_link` to `laser`: where the sensor sits and its front points. The TF's yaw is this yaw minus `front_deg` |
+| `car/lidar.yaml` | scan rate, and `front_deg`, the angle the sensor calls its front (SL450: 180, it counts from its cable) |
 | `car/camera_mount.yaml` | `base_link` to `camera_link` (placeholder until chosen and measured) |
-| `actuation_model.yaml`, `odom_model.yaml`, `teleop_bridge.yaml` | the other models |
+| `car/camera.yaml` | the camera's mode, with the names of `orbbec_camera`'s arguments: `color_width`, `color_height`, `color_fps` |
+| `car/camera_calibration.yaml` | lens values for each image size (`plumb_bob`), and where the colour sensor sits in the camera |
+| `sim/gym.yaml` | the bridge's common parameters |
+| `sim/maps/spielberg.yaml`, `sim/maps/levine.yaml` | map and start pose (rear axle) |
+| `sim/lidar/sl450.yaml` | the rest of the laser model: beams, ranges, noise. `lidar:=<name>` picks another; the rate and the front stay the car's |
+| `sim/camera/gemini_335l.yaml` | other modes to draw: `camera_profile:=<name>` |
+| `sim/actuation_model.yaml`, `sim/odom_model.yaml`, `sim/teleop_bridge.yaml` | the other models |
 
 With `config_dir:=<dir>`, each file is taken from `<dir>/<same path>` if it exists, else from the defaults. The launch logs where each one came from:
 
 ```
 config: car/laser_mount.yaml <- /home/me/ws/config
 config: sim/gym.yaml <- defaults
-config: 2 from /home/me/ws/config, 5 defaults
+config: 2 from /home/me/ws/config, 6 defaults
 ```
 
-It warns when `config_dir` lacks one of the measured car's files (`car/`, `lidar/`, `camera/`); the other defaults are expected. `actuation_params:=`, `odom_params:=` and `teleop_params:=` take a model file directly.
+It warns when `config_dir` lacks one of the car's files (`car/`); the other defaults are expected. A file in `car/` can hold more than the simulator reads, such as the driver's other settings. `actuation_params:=`, `odom_params:=` and `teleop_params:=` take a model file directly.
+
+### The camera's mode
+
+| Launch argument | Size and rate | Lens values |
+|---|---|---|
+| none | the car's, `car/camera.yaml` | `car/camera_calibration.yaml`, for that size |
+| `camera_profile:=720p30` | that mode in `sim/camera/gemini_335l.yaml` | the mode's own `fx`, `fy`, `cx`, `cy`, `d` if it has them, else the car's for that size |
+| `camera:=<name> camera_profile:=<mode>` | that mode in `sim/camera/<name>.yaml` | the same |
+| `camera:=none` | no camera | |
+
+An unknown mode, one without lens values, or another camera without a mode stops the launch, and the error names the file.
 
 ## Room worlds and evaluation
 
-- `ros2 run polimi_sim make_world <maps>/src/<world>.yaml --config-dir <config>` turns one source file (room, objects, taped track, start) into `<maps>/<world>/` (collision map, LiDAR slice, `scene.yaml`, `tape.yaml`, `centerline.csv`) and `<config>/maps/<world>.yaml`. The launch does it at every start when `<maps_dir>/src/<map>.yaml` exists (`maps_dir:=`, default `~/ws/maps`).
-- On such a map, `camera_model` draws the Gemini 335L colour stream from the world at the truth pose: `/camera/color/image_raw` (`rgb8`, 30 Hz) and `camera_info`, with the TFs `base_link -> camera_link -> camera_color_optical_frame`; `camera:=none` switches it off. In Foxglove use the JPEG preview `/camera/color/image_raw/compressed` (10 Hz, half size, encoded only while subscribed), never the raw topic. It writes its render-speed benchmark to `~/ws/runs/benchmarks/` after 60 s.
+- `ros2 run polimi_sim make_world <maps>/src/<world>.yaml --config-dir <config>` turns one source file (room, objects, taped track, start) into `<maps>/<world>/` (collision map, LiDAR slice, `scene.yaml`, `tape.yaml`, `centerline.csv`) and `<config>/sim/maps/<world>.yaml`. The launch does it at every start when `<maps_dir>/src/<map>.yaml` exists (`maps_dir:=`, default `~/ws/maps`).
+- On such a map, `camera_model` draws the Gemini 335L colour stream from the world at the truth pose: `/camera/color/image_raw` (`rgb8`, in [the camera's mode](#the-cameras-mode)) and `camera_info`, with the TFs `base_link -> camera_link -> camera_color_optical_frame`; `camera:=none` switches it off. In Foxglove use the JPEG preview `/camera/color/image_raw/compressed` (10 Hz, half size, encoded only while subscribed), never the raw topic. It writes its render-speed benchmark to `~/ws/runs/benchmarks/` after 60 s.
 - `ros2 run polimi_sim render_frame <world> --pose x y yaw --out frame.png` draws one frame without ROS; `--footprint` prints the floor the camera mount sees and where the tape lines come into view.
 - On such a map, `world_publisher` draws the tape on `/sim/truth/tape` and `track_monitor` publishes `/sim/eval/*` and `/sim/health/*` and writes a CSV line per lap to `~/ws/runs`. `sim_reset` (every map) serves `/sim/reset` and `/sim/reset_pose`.
 

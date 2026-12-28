@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 import os
 import tempfile
-import threading
 import time
 from array import array
 
@@ -13,8 +12,7 @@ import numpy as np
 import rclpy
 from builtin_interfaces.msg import Time as TimeMsg
 from nav_msgs.msg import Odometry
-from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
-from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rcl_interfaces.msg import SetParametersResult
@@ -39,7 +37,9 @@ class CameraModelNode(Node):
         p = declare(self, {
             'scene': '',
             'tape': '',
-            'camera_file': '',
+            'camera_mode': '',
+            'camera_calibration': '',
+            'camera_profiles': '',
             'profile': '',
             'mount_x': 0.2,
             'mount_y': 0.0,
@@ -59,10 +59,11 @@ class CameraModelNode(Node):
             'benchmark_dir': '~/ws/runs/benchmarks',
             'benchmark_after': 60.0,
         })
-        if not (p['scene'] and p['tape'] and p['camera_file']):
-            raise ValueError('scene, tape and camera_file are required: the launch takes them from the world and the overlay')
+        if not (p['scene'] and p['tape'] and p['camera_mode'] and p['camera_calibration']):
+            raise ValueError('scene, tape, camera_mode and camera_calibration are required: '
+                             'the launch takes them from the world and the overlay')
         cv2.setNumThreads(p['opencv_threads'])
-        camera = load_camera(p['camera_file'], p['profile'])
+        camera = load_camera(p['camera_mode'], p['camera_calibration'], p['camera_profiles'], p['profile'])
         k = camera.intrinsics
         mount = {key: float(p[f'mount_{key}']) for key in ('x', 'y', 'z', 'roll', 'pitch', 'yaw')}
         self._camera = camera
@@ -77,7 +78,6 @@ class CameraModelNode(Node):
         self._benchmark_dir: str = os.path.expanduser(p['benchmark_dir'])
         self._benchmark_after: float = p['benchmark_after']
 
-        self._lock = threading.Lock()
         self._poses = PoseBuffer(horizon=0.5, max_extrapolation=0.03)
         self._teleports = TeleportDetector()
         self._rel_clock = RelativeClock(self)
@@ -99,9 +99,8 @@ class CameraModelNode(Node):
         self._image_pub = self.create_publisher(Image, p['image_topic'], 10)
         self._info_pub = self.create_publisher(CameraInfo, p['info_topic'], 10)
         self._preview_pub = self.create_publisher(CompressedImage, p['image_topic'] + '/compressed', 10)
-        self.create_subscription(Odometry, p['truth_odom_topic'], self._on_truth, 50,
-                                 callback_group=MutuallyExclusiveCallbackGroup())
-        self.create_timer(self._period / 4.0, self._on_timer, callback_group=MutuallyExclusiveCallbackGroup())
+        self.create_subscription(Odometry, p['truth_odom_topic'], self._on_truth, 50)
+        self.create_timer(self._period / 4.0, self._on_timer)
         self.get_logger().info(
             f'{camera.profile}: {k.width}x{k.height} rgb8 at {camera.rate_hz:g} Hz on {p["image_topic"]}, '
             f'preview on {p["image_topic"]}/compressed while subscribed'
@@ -118,12 +117,11 @@ class CameraModelNode(Node):
         pose = Pose2D(msg.pose.pose.position.x, msg.pose.pose.position.y, yaw_from_quaternion(msg.pose.pose.orientation))
         twist = Twist2D(msg.twist.twist.linear.x, msg.twist.twist.linear.y, msg.twist.twist.angular.z)
         stamp = self._rel_clock.from_msg(msg.header.stamp)
-        with self._lock:
-            if pose == self._poses.newest():
-                return
-            if self._teleports.update(stamp, pose):
-                self._poses.clear()
-            self._poses.add(stamp, pose, twist)
+        if pose == self._poses.newest():
+            return
+        if self._teleports.update(stamp, pose):
+            self._poses.clear()
+        self._poses.add(stamp, pose, twist)
 
     def _on_timer(self) -> None:
         """Frames on a fixed grid of the profile's period: each stamp is slot / rate, drawn at the truth pose of that instant."""
@@ -132,8 +130,7 @@ class CameraModelNode(Node):
             return
         self._last_slot = slot
         stamp = slot * self._period
-        with self._lock:
-            pose = self._poses.sample(stamp)
+        pose = self._poses.sample(stamp)
         if pose is None:
             return
         start = time.perf_counter()
@@ -204,14 +201,11 @@ class CameraModelNode(Node):
 def main(args: list[str] | None = None) -> None:
     rclpy.init(args=args)
     node = CameraModelNode()
-    executor = MultiThreadedExecutor(num_threads=2)
-    executor.add_node(node)
     try:
-        executor.spin()
+        rclpy.spin(node)  # one thread: with two, drawing waits for the interpreter lock and the rate halves
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
-        executor.shutdown()
         node.destroy_node()
 
 
