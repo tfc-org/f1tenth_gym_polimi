@@ -1,5 +1,5 @@
 # Default: stock f1tenth / datasheet values, not a measured car. Pass config_dir:= for a real car.
-# teleop_bridge: /cmd_vel (Twist) -> the launch's teleop_topic: /ackermann_cmd alone, /teleop (mux priority 100) under polimi_bringup.
+# teleop_bridge: /cmd_vel (Twist) -> the launch's teleop_topic: /ackermann_cmd alone, /teleop_key (the mux's keyboard input) under polimi_sim_bringup.
 # All values here can be changed while running.
 /**:
   ros__parameters:
