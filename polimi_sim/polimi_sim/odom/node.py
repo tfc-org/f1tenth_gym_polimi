@@ -11,9 +11,12 @@ from rcl_interfaces.msg import SetParametersResult
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.parameter import Parameter
+from rclpy.publisher import Publisher
+from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import Float64
 from std_srvs.srv import Empty
-from tf2_ros import StaticTransformBroadcaster, TransformBroadcaster
+from tf2_msgs.msg import TFMessage
+from tf2_ros import TransformBroadcaster
 
 from polimi_sim.common.ros_utils import (
     RelativeClock,
@@ -23,7 +26,7 @@ from polimi_sim.common.ros_utils import (
     yaw_from_quaternion,
 )
 from polimi_sim.common.se2 import Pose2D, compose, inverse
-from polimi_sim.odom.model import OdomConfig, WheelOdometry, debug_identity
+from polimi_sim.odom.model import OdomConfig, OdomState, WheelOdometry, debug_identity
 
 MAP_TO_ODOM_MODES: tuple[str, ...] = ('off', 'static', 'truth')
 
@@ -63,7 +66,7 @@ class OdomModelNode(Node):
         self._pose_covariance: list[float] = list(p['pose_covariance_diagonal'])
         self._twist_covariance: list[float] = list(p['twist_covariance_diagonal'])
         self._true_speed: float | None = None
-        self._pin_static: bool = True
+        self._pinned: Pose2D | None = None   # the true pose the static transforms were last sent for
         self._true_pose: Pose2D = Pose2D(0.0, 0.0, 0.0)
         self._map_frame: str = p['map_frame']
         self._debug_mode: str = p['debug_map_to_odom']
@@ -75,8 +78,10 @@ class OdomModelNode(Node):
             TransformBroadcaster(self) if p['publish_tf'] or self._track_truth else None
         )
         self._publish_odom_tf: bool = p['publish_tf']
-        self._static_tf: StaticTransformBroadcaster | None = (
-            StaticTransformBroadcaster(self) if self._debug_mode != 'off' else None
+        # Not tf2's StaticTransformBroadcaster: it keeps the first transform of each frame, so a reset could not move it.
+        self._static_tf: Publisher | None = (
+            self.create_publisher(TFMessage, '/tf_static', QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+            if self._debug_mode != 'off' else None
         )
 
         self.add_on_set_parameters_callback(self._on_set_parameters)
@@ -91,7 +96,7 @@ class OdomModelNode(Node):
     def _on_reset(self, request: Empty.Request, response: Empty.Response) -> Empty.Response:
         """Zero the odometry, e.g. after the car was moved by hand with /sim/initialpose."""
         self._odometry.reset()
-        self._pin_static = True
+        self._pinned = None
         self.get_logger().info('odometry reset to the origin')
         return response
 
@@ -103,7 +108,15 @@ class OdomModelNode(Node):
         return SetParametersResult(successful=True)
 
     def _on_truth(self, msg: Odometry) -> None:
-        if self._pin_static and self._static_tf is not None:
+        self._true_pose = Pose2D(
+            msg.pose.pose.position.x,
+            msg.pose.pose.position.y,
+            yaw_from_quaternion(msg.pose.pose.orientation),
+        )
+        # Until the odometry moves, not once: a reset can get here before the gym has moved the car.
+        follow = self._debug_mode == 'static' and self._odometry.state == OdomState() and self._true_pose != self._pinned
+        if self._static_tf is not None and (self._pinned is None or follow):
+            self._pinned = self._true_pose
             transforms = []
             identity = debug_identity(self._debug_mode, msg.header.frame_id, self._map_frame)
             if identity is not None:
@@ -122,14 +135,8 @@ class OdomModelNode(Node):
                 tf.transform.translation.y = msg.pose.pose.position.y
                 tf.transform.rotation = msg.pose.pose.orientation
                 transforms.append(tf)
-            self._static_tf.sendTransform(transforms)
-        self._pin_static = False
+            self._static_tf.publish(TFMessage(transforms=transforms))
         self._true_speed = msg.twist.twist.linear.x
-        self._true_pose = Pose2D(
-            msg.pose.pose.position.x,
-            msg.pose.pose.position.y,
-            yaw_from_quaternion(msg.pose.pose.orientation),
-        )
 
     def _on_steering_command(self, msg: Float64) -> None:
         self._steering_command = msg.data
