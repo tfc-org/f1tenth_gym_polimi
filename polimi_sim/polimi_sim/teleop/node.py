@@ -1,4 +1,4 @@
-"""teleop_bridge: /cmd_vel (Twist) -> output_topic (Ackermann): /teleop_key, the mux's keyboard input, or /ackermann_cmd with no mux."""
+"""teleop_bridge: /cmd_vel (Twist) -> output_topic (Ackermann): /manual/key/drive, the mux's keyboard input, or /ackermann_cmd with no mux."""
 from __future__ import annotations
 
 import rclpy

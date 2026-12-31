@@ -283,7 +283,7 @@
       "paths": [
         {
           "timestampMethod": "receiveTime",
-          "value": "/drive.drive.speed",
+          "value": "/auto/drive.drive.speed",
           "enabled": true,
           "color": "#4e98e2",
           "id": "5f43f64c-f225-43d9-ae45-ea3cfcb70649",
@@ -291,7 +291,7 @@
         },
         {
           "timestampMethod": "receiveTime",
-          "value": "/drive.drive.steering_angle",
+          "value": "/auto/drive.drive.steering_angle",
           "enabled": true,
           "color": "#f5774d",
           "id": "af2b2d99-9e18-4134-b932-8c0020fd3960",
