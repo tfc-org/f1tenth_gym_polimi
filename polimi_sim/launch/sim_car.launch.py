@@ -49,7 +49,7 @@ def with_gym_remaps(gym: LaunchDescriptionEntity) -> GroupAction:
 
 
 def teleop_parameters(params_file: str, teleop_topic: str) -> list[str | dict[str, str]]:
-    """teleop_bridge's parameters: its file, and the topic it publishes on (ackermann_cmd alone, teleop_key under polimi_sim_bringup)."""
+    """teleop_bridge's parameters: its file, and the topic it publishes on (ackermann_cmd alone, manual/key/drive under polimi_sim_bringup)."""
     return [params_file, {'output_topic': teleop_topic}]
 
 
@@ -231,7 +231,7 @@ def generate_launch_description() -> LaunchDescription:
         ('actuation_params', '', 'actuation_model parameter file; empty = sim/actuation_model.yaml from the overlay.'),
         ('odom_params', '', 'odom_model parameter file; empty = sim/odom_model.yaml from the overlay.'),
         ('teleop_params', '', 'teleop_bridge parameter file; empty = sim/teleop_bridge.yaml from the overlay.'),
-        ('teleop_topic', 'ackermann_cmd', 'teleop_bridge output: ackermann_cmd drives directly; polimi_sim_bringup sets teleop_key.'),
+        ('teleop_topic', 'ackermann_cmd', 'teleop_bridge output: ackermann_cmd drives directly; polimi_sim_bringup sets manual/key/drive.'),
         ('ideal', 'false', 'true: no sensor or actuator imperfections, and debug_map_to_odom truth.'),
         ('debug_map_to_odom', 'off', 'map -> odom for debugging: off | static | truth. off with SLAM.'),
         ('foxglove_port', '8765', 'Port foxglove_bridge listens on; the scripts pass FOXGLOVE_PORT, published 1:1 on the host.'),

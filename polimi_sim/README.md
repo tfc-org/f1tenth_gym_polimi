@@ -17,7 +17,7 @@ ros2 launch polimi_sim sim_car.launch.py map:=levine ideal:=true        # no imp
 ros2 launch polimi_sim sim_car.launch.py config_dir:=$HOME/ws/config    # a real car's configs
 ```
 
-There is no mux here. Alone, `teleop_bridge` publishes `/cmd_vel` straight on `/ackermann_cmd` (`teleop_topic`, default `ackermann_cmd`): it drives, with no 0.2 s timeout and no autonomy input. Under `polimi_sim_bringup`'s `sim.launch.py` (in f1tenth_polimi), `teleop_topic:=teleop_key` feeds the stack's mux, below the gamepad's `/teleop`.
+There is no mux here. Alone, `teleop_bridge` publishes `/cmd_vel` straight on `/ackermann_cmd` (`teleop_topic`, default `ackermann_cmd`): it drives, with no 0.2 s timeout and no autonomy input. Under `polimi_sim_bringup`'s `sim.launch.py` (in f1tenth_polimi), `teleop_topic:=manual/key/drive` feeds the stack's mux, below the gamepad's `/manual/joy/drive`.
 
 ## Configs
 
