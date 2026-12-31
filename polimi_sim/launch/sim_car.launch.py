@@ -49,7 +49,7 @@ def with_gym_remaps(gym: LaunchDescriptionEntity) -> GroupAction:
 
 
 def teleop_parameters(params_file: str, teleop_topic: str) -> list[str | dict[str, str]]:
-    """teleop_bridge's parameters: its file, and the topic it publishes on (ackermann_cmd alone, manual/key/drive under polimi_sim_bringup)."""
+    """teleop_bridge's parameters: its file, and its topic (ackermann_cmd alone, manual/key/drive under polimi_sim_bringup)."""
     return [params_file, {'output_topic': teleop_topic}]
 
 
